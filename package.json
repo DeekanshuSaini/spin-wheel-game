@@ -1,0 +1,11 @@
+{
+  "name": "spin-wheel-game",
+  "version": "1.0.0",
+  "description": "Interactive Spin Wheel Game with Separate Admin Panel, Player Name Reveal, Animations, and Firebase Hosting Support",
+  "scripts": {
+    "start": "node server.js",
+    "deploy": "firebase deploy --only hosting"
+  },
+  "keywords": ["spin-wheel", "game", "admin-panel", "firebase"],
+  "license": "MIT"
+}

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spin Wheel Game</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css?v=5" />
+  </head>
+  <body>
+    <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🎡</div>
+        <div class="brand-text">
+          <span class="brand-title" id="brand-title">Lucky Spin Wheel</span>
+          <span class="brand-sub">Live Interactive Game</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn" id="sound-toggle-btn" aria-pressed="true">
+          🔊 Sound On
+        </button>
+      </div>
+    </header>
+
+    <main class="game-container">
+      <section class="hero-header">
+        <h1 class="hero-title" id="game-title">Lucky Spin Wheel</h1>
+        <p class="hero-subtitle" id="game-subtitle">
+          Enter your name and spin the wheel to reveal your number!
+        </p>
+      </section>
+
+      <div class="game-grid">
+        <!-- Left: Spin Wheel Stage -->
+        <section class="card wheel-stage" aria-label="Spin Wheel">
+          <div class="wheel-glow-ring" id="wheel-glow-ring">
+            <canvas id="wheel-canvas"></canvas>
+          </div>
+        </section>
+
+        <!-- Right: Player Entry, Controls, and Recent Winners -->
+        <aside>
+          <section class="card">
+            <h2 class="panel-title">🎯 Player Entry</h2>
+
+            <form id="spin-form" novalidate>
+              <div class="input-group">
+                <label class="input-label" for="player-name-input">Your Name</label>
+                <input
+                  id="player-name-input"
+                  class="text-input"
+                  type="text"
+                  maxlength="40"
+                  placeholder="Enter player name (e.g. Alex)"
+                  autocomplete="off"
+                  required
+                />
+                <div class="error-hint" id="player-name-error" role="alert"></div>
+              </div>
+
+              <button type="submit" class="btn btn-gold spin-btn-large" id="spin-button">
+                ✨ Spin the Wheel
+              </button>
+            </form>
+
+            <div class="active-numbers-preview">
+              <div class="input-label" style="margin-bottom: 10px">
+                Active Numbers on Wheel (<span id="wheel-count">0</span>)
+              </div>
+              <div class="chip-list" id="active-numbers-list"></div>
+            </div>
+          </section>
+
+          <section class="card history-card">
+            <h2 class="panel-title">🏆 Recent Winners</h2>
+            <div class="history-list" id="recent-winners-list">
+              <div class="empty-note">No spins yet. Be the first to spin!</div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <!-- Celebratory Winner Modal -->
+    <div
+      class="winner-modal-backdrop"
+      id="winner-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="winner-player-name"
+    >
+      <div class="winner-modal">
+        <div class="winner-trophy" aria-hidden="true">🎉</div>
+        <div class="winner-kicker">Congratulations</div>
+        <h2 class="winner-name" id="winner-player-name">Player</h2>
+        <p class="winner-sub">Your spin wheel landed on</p>
+        <div class="winner-number-showcase" id="winner-number-value">0</div>
+
+        <div class="winner-actions">
+          <button type="button" class="btn btn-gold" id="spin-again-btn">
+            🔄 Spin Again
+          </button>
+          <button type="button" class="btn btn-primary" id="next-player-btn">
+            👤 Next Player
+          </button>
+          <button type="button" class="btn" id="close-winner-btn">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/audio.js?v=5"></script>
+    <script src="js/confetti.js?v=5"></script>
+    <script src="js/wheel.js?v=5"></script>
+    <script src="js/game.js?v=5"></script>
+  </body>
+</html>
