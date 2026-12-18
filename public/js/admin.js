@@ -60,6 +60,8 @@
 
   const rtdbUrlInput = document.getElementById('rtdb-url-input');
   const saveRtdbBtn = document.getElementById('save-rtdb-btn');
+  const copyGameLinkBtn = document.getElementById('copy-game-link-btn');
+  const syncHelpTextEl = document.getElementById('sync-help-text');
 
   const syncDotEl = document.getElementById('sync-dot');
   const syncLabelEl = document.getElementById('sync-label');
@@ -277,13 +279,32 @@
     }
     if (status.mode === 'firebase') {
       syncDotEl.classList.remove('warn');
-      syncLabelEl.textContent = 'Firebase Cloud Sync';
-    } else if (status.mode === 'firebase-error') {
-      syncDotEl.classList.add('warn');
-      syncLabelEl.textContent = 'Firebase Error (Local Active)';
-    } else {
+      syncLabelEl.textContent = 'Cloud Sync Live';
+      if (syncHelpTextEl) {
+        syncHelpTextEl.textContent =
+          'Connected to Firebase Realtime Database. Next-spin picks sync across all devices worldwide.';
+      }
+    } else if (status.mode === 'server') {
       syncDotEl.classList.remove('warn');
-      syncLabelEl.textContent = 'Local Sync Active';
+      syncLabelEl.textContent = 'Server Sync Live';
+      if (syncHelpTextEl) {
+        syncHelpTextEl.textContent =
+          'Connected to the built-in Node server sync. Devices using this server URL sync in real time.';
+      }
+    } else if (status.mode === 'firebase-error' || status.mode === 'server-error') {
+      syncDotEl.classList.add('warn');
+      syncLabelEl.textContent = 'Sync Offline (Local Only)';
+      if (syncHelpTextEl) {
+        syncHelpTextEl.textContent =
+          'Could not reach remote sync. Check your Firebase Database URL and ensure Realtime Database rules allow read/write.';
+      }
+    } else {
+      syncDotEl.classList.add('warn');
+      syncLabelEl.textContent = 'Same-Device Only';
+      if (syncHelpTextEl) {
+        syncHelpTextEl.textContent =
+          'Currently syncing only between tabs in this browser. Paste a Firebase Realtime Database URL below (or set it in public/js/firebase-config.js) for cross-device sync.';
+      }
     }
   }
 
@@ -548,19 +569,35 @@
       if (!btn) return;
       const lbl = btn.getAttribute('data-override-label');
       const isSame = currentState.nextSpinOverride === lbl;
-      await store.setNextSpinOverride(isSame ? null : lbl);
-      showToast(
-        isSame
-          ? 'Cleared next-spin override (Normal % active)'
-          : `Next spin locked to #${lbl} (1 time only)`
-      );
+      const result = await store.setNextSpinOverride(isSame ? null : lbl);
+      if (!result || !result.ok) {
+        showToast('⚠ Failed to sync to cloud — check DB URL & rules');
+      } else if (result.mode === 'firebase' || result.mode === 'server') {
+        showToast(
+          isSame
+            ? 'Cleared next-spin override (all devices)'
+            : `Next spin locked to #${lbl} (all devices)`
+        );
+      } else {
+        showToast(
+          isSame
+            ? 'Cleared override (this device only)'
+            : `Locked to #${lbl} (this device only — connect Cloud Sync)`
+        );
+      }
     });
   }
 
   if (clearOverrideBtn) {
     clearOverrideBtn.addEventListener('click', async () => {
-      await store.setNextSpinOverride(null);
-      showToast('Returned to Normal Probability (%)');
+      const result = await store.setNextSpinOverride(null);
+      if (!result || !result.ok) {
+        showToast('⚠ Failed to clear override in cloud');
+      } else if (result.mode === 'firebase' || result.mode === 'server') {
+        showToast('Returned to Normal Probability % (all devices)');
+      } else {
+        showToast('Returned to Normal Probability % (this device only)');
+      }
     });
   }
 
@@ -613,9 +650,29 @@
   });
 
   saveRtdbBtn.addEventListener('click', () => {
-    store.setDatabaseUrlOverride(rtdbUrlInput.value);
-    showToast(rtdbUrlInput.value.trim() ? 'Connecting to Firebase RTDB…' : 'Switched to Local Sync');
+    const res = store.setDatabaseUrlOverride(rtdbUrlInput.value);
+    if (!res.valid) {
+      showToast('Enter a valid https:// Firebase Realtime Database URL');
+      return;
+    }
+    showToast(res.url ? 'Connecting to Firebase RTDB…' : 'Disconnected Cloud Sync');
   });
+
+  if (copyGameLinkBtn) {
+    copyGameLinkBtn.addEventListener('click', async () => {
+      const shareUrl = store.getShareableGameUrl();
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(shareUrl);
+          showToast('Copied synced Game link!');
+        } else {
+          window.prompt('Copy this Game link for other devices:', shareUrl);
+        }
+      } catch (e) {
+        window.prompt('Copy this Game link for other devices:', shareUrl);
+      }
+    });
+  }
 
   clearHistoryBtn.addEventListener('click', async () => {
     await store.clearHistory();

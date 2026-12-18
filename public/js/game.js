@@ -33,6 +33,7 @@
   const closeWinnerBtn = document.getElementById('close-winner-btn');
 
   let currentState = store.getState();
+  let isPreparingSpin = false;
 
   const confetti = new window.ConfettiBurst(confettiCanvas);
   const wheel = new window.SpinWheel(wheelCanvas, {
@@ -114,13 +115,16 @@
     if (!syncDotEl || !syncLabelEl) return;
     if (status.mode === 'firebase') {
       syncDotEl.classList.remove('warn');
-      syncLabelEl.textContent = 'Firebase Cloud Sync';
-    } else if (status.mode === 'firebase-error') {
-      syncDotEl.classList.add('warn');
-      syncLabelEl.textContent = 'Firebase Offline (Local Active)';
-    } else {
+      syncLabelEl.textContent = 'Cloud Sync Live';
+    } else if (status.mode === 'server') {
       syncDotEl.classList.remove('warn');
-      syncLabelEl.textContent = 'Local Sync Active';
+      syncLabelEl.textContent = 'Server Sync Live';
+    } else if (status.mode === 'firebase-error' || status.mode === 'server-error') {
+      syncDotEl.classList.add('warn');
+      syncLabelEl.textContent = 'Sync Offline (Local Only)';
+    } else {
+      syncDotEl.classList.add('warn');
+      syncLabelEl.textContent = 'Same-Device Only';
     }
   }
 
@@ -137,7 +141,7 @@
   }
 
   async function startSpin() {
-    if (wheel.isSpinning) return;
+    if (wheel.isSpinning || isPreparingSpin) return;
 
     const playerName = playerInput.value.trim();
     if (!playerName) {
@@ -149,22 +153,36 @@
       return;
     }
 
-    if (!currentState.segments || currentState.segments.length === 0) {
-      playerError.textContent = 'No numbers on the wheel! Add numbers from the Admin Panel.';
-      return;
-    }
-
+    isPreparingSpin = true;
     playerError.textContent = '';
     playerInput.classList.remove('input-error');
     closeWinnerModal();
 
     spinButton.disabled = true;
     playerInput.disabled = true;
+
+    let latest = store.getState();
+    try {
+      // Fetch the latest override & segments directly from the cloud/server
+      // so sleeping mobile tabs or flaky SSE streams never miss the admin's pick.
+      latest = await store.refreshFromRemote(2500);
+    } finally {
+      isPreparingSpin = false;
+    }
+
+    if (!latest.segments || latest.segments.length === 0) {
+      spinButton.disabled = false;
+      playerInput.disabled = false;
+      playerError.textContent = 'No numbers on the wheel! Add numbers from the Admin Panel.';
+      return;
+    }
+
+    wheel.setItems(latest.segments);
     wheelGlowRing.classList.add('spinning');
     audio.playLaunch();
 
-    const latest = store.getState();
     const forcedLabel = latest.nextSpinOverride || null;
+    const forcedOverrideId = latest.nextSpinOverrideId || null;
     const durationMs = (Number(latest.settings.spinDurationSec) || 5) * 1000;
 
     const started = wheel.spin({
@@ -185,8 +203,9 @@
     });
 
     if (started && forcedLabel) {
-      // Consume the 1-time override immediately so subsequent spins return to normal %
-      store.setNextSpinOverride(null);
+      // Consume this specific 1-time override so subsequent spins return to normal %
+      // without accidentally wiping a brand-new override set during the spin.
+      store.consumeNextSpinOverride(forcedOverrideId);
     }
 
     if (!started) {
