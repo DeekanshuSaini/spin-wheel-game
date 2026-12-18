@@ -1,31 +1,45 @@
 (function (global) {
   'use strict';
 
-  const STORAGE_KEY = 'spin_wheel_app_state_v2';
+  const STORAGE_KEY = 'spin_wheel_app_state_v3';
   const RTDB_OVERRIDE_KEY = 'spin_wheel_rtdb_url_override';
-  const CHANNEL_NAME = 'spin_wheel_sync_channel_v2';
+  const CHANNEL_NAME = 'spin_wheel_sync_channel_v3';
 
+  // Wheel order: 50, 0, 5, 10, 5, 100, 20, 5, 0, 200, 0, 5
+  // Per-number probabilities:
+  //   5   -> 4 * 13.5% = 54%
+  //   0   -> 3 * 10%   = 30%
+  //   10  -> 10%
+  //   20  -> 5%
+  //   50  -> 1%
+  //   100 -> 0%
+  //   200 -> 0%
+  // Total = 100%
   const DEFAULT_SEGMENTS = [
-    { label: '20', probability: 3, locked: false },
-    { label: '30', probability: 1, locked: false },
-    { label: '10', probability: 12, locked: false },
-    { label: '0', probability: 30, locked: false },
-    { label: '5', probability: 48, locked: false },
-    { label: '50', probability: 0, locked: false },
-    { label: '40', probability: 0, locked: false },
-    { label: '15', probability: 4, locked: false },
-    { label: '25', probability: 2, locked: false }
+    { label: '50', probability: 1, locked: false },
+    { label: '0', probability: 10, locked: false },
+    { label: '5', probability: 13.5, locked: false },
+    { label: '10', probability: 10, locked: false },
+    { label: '5', probability: 13.5, locked: false },
+    { label: '100', probability: 0, locked: false },
+    { label: '20', probability: 5, locked: false },
+    { label: '5', probability: 13.5, locked: false },
+    { label: '0', probability: 10, locked: false },
+    { label: '200', probability: 0, locked: false },
+    { label: '0', probability: 10, locked: false },
+    { label: '5', probability: 13.5, locked: false }
   ];
 
   const DEFAULT_STATE = {
     segments: DEFAULT_SEGMENTS,
+    nextSpinOverride: null,
     settings: {
       title: 'Lucky Spin Wheel',
       subtitle: 'Enter your name and spin the wheel to reveal your number!',
       spinDurationSec: 5,
       removeWinnerAfterSpin: false,
       soundEnabled: true,
-      allowDuplicates: false,
+      allowDuplicates: true,
       autoBalanceProbabilities: true
     },
     history: [],
@@ -43,7 +57,7 @@
   function normalizeSegments(segments) {
     if (!Array.isArray(segments) || segments.length === 0) return [];
     const list = segments.map((s) => ({
-      label: String(s.label).trim(),
+      label: String(s.label !== undefined && s.label !== null ? s.label : '').trim(),
       probability: Math.max(0, Number(s.probability) || 0),
       locked: Boolean(s.locked)
     }));
@@ -70,7 +84,6 @@
     const diff = round1(100 - sum);
     if (diff === 0) return;
 
-    // Pick best unlocked candidate (not protectIndex) to absorb rounding diff
     let bestIdx = -1;
     let bestVal = -1;
     for (let i = 0; i < list.length; i++) {
@@ -100,7 +113,7 @@
 
   function rebalanceOnEdit(segments, changedIndex, rawNewProb) {
     const list = segments.map((s) => ({
-      label: String(s.label).trim(),
+      label: String(s.label !== undefined && s.label !== null ? s.label : '').trim(),
       probability: Math.max(0, Number(s.probability) || 0),
       locked: Boolean(s.locked)
     }));
@@ -150,7 +163,7 @@
 
   function rebalanceOnAdd(segments, labelsToAdd, allowDuplicates) {
     const list = segments.map((s) => ({
-      label: String(s.label).trim(),
+      label: String(s.label !== undefined && s.label !== null ? s.label : '').trim(),
       probability: Math.max(0, Number(s.probability) || 0),
       locked: Boolean(s.locked)
     }));
@@ -248,6 +261,13 @@
       );
     }
 
+    if (raw.nextSpinOverride !== undefined && raw.nextSpinOverride !== null) {
+      const cleanOverride = String(raw.nextSpinOverride).trim();
+      base.nextSpinOverride = cleanOverride.length > 0 ? cleanOverride : null;
+    } else {
+      base.nextSpinOverride = null;
+    }
+
     if (raw.settings && typeof raw.settings === 'object') {
       base.settings = {
         ...base.settings,
@@ -255,7 +275,7 @@
         spinDurationSec: Math.min(10, Math.max(2, Number(raw.settings.spinDurationSec) || 5)),
         removeWinnerAfterSpin: Boolean(raw.settings.removeWinnerAfterSpin),
         soundEnabled: raw.settings.soundEnabled !== false,
-        allowDuplicates: Boolean(raw.settings.allowDuplicates),
+        allowDuplicates: raw.settings.allowDuplicates !== false,
         autoBalanceProbabilities: raw.settings.autoBalanceProbabilities !== false
       };
     }
@@ -403,6 +423,17 @@
     async setSegments(segments) {
       return this.updateState((s) => {
         s.segments = segments;
+        return s;
+      });
+    }
+
+    async setNextSpinOverride(label) {
+      const clean =
+        label !== undefined && label !== null && String(label).trim() !== ''
+          ? String(label).trim()
+          : null;
+      return this.updateState((s) => {
+        s.nextSpinOverride = clean;
         return s;
       });
     }

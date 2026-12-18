@@ -24,6 +24,11 @@
   const activeCountEl = document.getElementById('active-count');
   const probTotalPillEl = document.getElementById('prob-total-pill');
 
+  const nextSpinGridEl = document.getElementById('next-spin-grid');
+  const clearOverrideBtn = document.getElementById('clear-override-btn');
+  const overrideStatusBannerEl = document.getElementById('override-status-banner');
+  const overrideStatusTextEl = document.getElementById('override-status-text');
+
   const customInput = document.getElementById('custom-numbers-input');
   const addCustomBtn = document.getElementById('add-custom-btn');
 
@@ -174,12 +179,47 @@
     }
   }
 
+  function renderOverridePanel(segments, nextSpinOverride) {
+    if (!nextSpinGridEl) return;
+
+    if (nextSpinOverride) {
+      overrideStatusBannerEl.classList.add('armed');
+      overrideStatusTextEl.textContent = `⚡ ARMED: Next spin is locked to #${nextSpinOverride} (1 time only, then returns to normal %)`;
+    } else {
+      overrideStatusBannerEl.classList.remove('armed');
+      overrideStatusTextEl.textContent = 'Mode: Normal Probability (%)';
+    }
+
+    const seen = new Set();
+    const uniqueLabels = [];
+    segments.forEach((seg) => {
+      const lbl = String(seg.label);
+      if (!seen.has(lbl)) {
+        seen.add(lbl);
+        uniqueLabels.push(lbl);
+      }
+    });
+
+    if (uniqueLabels.length === 0) {
+      nextSpinGridEl.innerHTML = '<div class="empty-note">Add numbers to the wheel first.</div>';
+      return;
+    }
+
+    nextSpinGridEl.innerHTML = uniqueLabels
+      .map((lbl) => {
+        const isActive = nextSpinOverride !== null && String(nextSpinOverride) === lbl;
+        return `<button type="button" class="override-num-btn ${isActive ? 'active' : ''}" data-override-label="${escapeHtml(lbl)}">#${escapeHtml(lbl)}</button>`;
+      })
+      .join('');
+  }
+
   function renderState(state) {
     currentState = state;
-    const { segments, settings, history } = state;
+    const { segments, nextSpinOverride, settings, history } = state;
 
     previewWheel.setItems(segments);
     activeCountEl.textContent = String(segments.length);
+    renderOverridePanel(segments, nextSpinOverride);
 
     const totalProb = probUtils.round1(
       segments.reduce((acc, s) => acc + (Number(s.probability) || 0), 0)
@@ -477,12 +517,14 @@
       }
     }
 
-    const combined = segs
-      .map((s, idx) => ({
-        label: s.label,
-        target: s.probability,
-        hits: counts[idx]
-      }))
+    const grouped = new Map();
+    segs.forEach((s, idx) => {
+      const key = String(s.label);
+      grouped.set(key, (grouped.get(key) || 0) + counts[idx]);
+    });
+
+    const combined = Array.from(grouped.entries())
+      .map(([label, hits]) => ({ label, hits }))
       .sort((a, b) => b.hits - a.hits);
 
     const maxHits = Math.max(1, ...combined.map((c) => c.hits));
@@ -499,6 +541,28 @@
       )
       .join('');
   });
+
+  if (nextSpinGridEl) {
+    nextSpinGridEl.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-override-label]');
+      if (!btn) return;
+      const lbl = btn.getAttribute('data-override-label');
+      const isSame = currentState.nextSpinOverride === lbl;
+      await store.setNextSpinOverride(isSame ? null : lbl);
+      showToast(
+        isSame
+          ? 'Cleared next-spin override (Normal % active)'
+          : `Next spin locked to #${lbl} (1 time only)`
+      );
+    });
+  }
+
+  if (clearOverrideBtn) {
+    clearOverrideBtn.addEventListener('click', async () => {
+      await store.setNextSpinOverride(null);
+      showToast('Returned to Normal Probability (%)');
+    });
+  }
 
   // Settings listeners
   let titleDebounce = null;

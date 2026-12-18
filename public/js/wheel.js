@@ -116,12 +116,27 @@
       return Math.floor(rel / slice) % n;
     }
 
-    spin({ durationMs = 5000, onComplete } = {}) {
+    _pickForcedIndex(forcedLabel) {
+      if (forcedLabel === null || forcedLabel === undefined) return -1;
+      const target = String(forcedLabel).trim();
+      if (!target) return -1;
+      const matches = [];
+      for (let i = 0; i < this.items.length; i++) {
+        if (String(this.items[i].label) === target) {
+          matches.push(i);
+        }
+      }
+      if (matches.length === 0) return -1;
+      return matches[Math.floor(Math.random() * matches.length)];
+    }
+
+    spin({ durationMs = 5000, forcedLabel = null, onComplete } = {}) {
       if (this.isSpinning || this.items.length === 0) return false;
 
       const n = this.items.length;
       const slice = TWO_PI / n;
-      const winIndex = this._pickWeightedIndex();
+      const forcedIdx = this._pickForcedIndex(forcedLabel);
+      const winIndex = forcedIdx !== -1 ? forcedIdx : this._pickWeightedIndex();
       const margin = Math.min(slice * 0.16, 0.12);
       const offsetInSlice = margin + Math.random() * Math.max(0.01, slice - margin * 2);
 

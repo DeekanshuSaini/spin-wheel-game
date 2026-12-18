@@ -1,28 +1,16 @@
 (function () {
   'use strict';
 
-  // Hardcoded wheel entries & probabilities (Admin Panel disabled for now)
-  const HARDCODED_SEGMENTS = [
-    { label: '20', probability: 3 },
-    { label: '30', probability: 1 },
-    { label: '10', probability: 12 },
-    { label: '0', probability: 30 },
-    { label: '5', probability: 48 },
-    { label: '50', probability: 0 },
-    { label: '40', probability: 0 },
-    { label: '15', probability: 4 },
-    { label: '25', probability: 2 }
-  ];
-
-  const HISTORY_STORAGE_KEY = 'spin_wheel_direct_history_v1';
-  const SOUND_STORAGE_KEY = 'spin_wheel_sound_enabled_v1';
-  const SPIN_DURATION_MS = 5000;
-
+  const store = window.SpinWheelStore;
   const audio = window.SpinAudio;
 
   const wheelCanvas = document.getElementById('wheel-canvas');
   const confettiCanvas = document.getElementById('confetti-canvas');
   const wheelGlowRing = document.getElementById('wheel-glow-ring');
+
+  const brandTitleEl = document.getElementById('brand-title');
+  const gameTitleEl = document.getElementById('game-title');
+  const gameSubtitleEl = document.getElementById('game-subtitle');
 
   const spinForm = document.getElementById('spin-form');
   const playerInput = document.getElementById('player-name-input');
@@ -34,6 +22,9 @@
   const activeNumbersListEl = document.getElementById('active-numbers-list');
   const recentWinnersListEl = document.getElementById('recent-winners-list');
 
+  const syncDotEl = document.getElementById('sync-dot');
+  const syncLabelEl = document.getElementById('sync-label');
+
   const winnerModal = document.getElementById('winner-modal');
   const winnerPlayerNameEl = document.getElementById('winner-player-name');
   const winnerNumberValueEl = document.getElementById('winner-number-value');
@@ -41,37 +32,14 @@
   const nextPlayerBtn = document.getElementById('next-player-btn');
   const closeWinnerBtn = document.getElementById('close-winner-btn');
 
+  let currentState = store.getState();
+
   const confetti = new window.ConfettiBurst(confettiCanvas);
   const wheel = new window.SpinWheel(wheelCanvas, {
-    items: HARDCODED_SEGMENTS,
+    items: currentState.segments,
     interactive: true,
     onPegTick: (intensity) => audio.playPegTick(intensity)
   });
-
-  function loadHistory() {
-    try {
-      const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function saveHistory(history) {
-    try {
-      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history.slice(0, 100)));
-    } catch (e) {}
-  }
-
-  function loadSoundEnabled() {
-    try {
-      const raw = localStorage.getItem(SOUND_STORAGE_KEY);
-      return raw === null ? true : raw === 'true';
-    } catch (e) {
-      return true;
-    }
-  }
 
   function formatTime(ts) {
     try {
@@ -89,39 +57,71 @@
       .replace(/"/g, '&quot;');
   }
 
-  function renderSoundButton() {
+  function renderState(state) {
+    currentState = state;
+    const { segments, settings, history } = state;
+
+    if (brandTitleEl) brandTitleEl.textContent = settings.title || 'Lucky Spin Wheel';
+    if (gameTitleEl) gameTitleEl.textContent = settings.title || 'Lucky Spin Wheel';
+    if (gameSubtitleEl) {
+      gameSubtitleEl.textContent =
+        settings.subtitle || 'Enter your name and spin the wheel to reveal your number!';
+    }
+
+    audio.setEnabled(settings.soundEnabled !== false);
     soundToggleBtn.textContent = audio.enabled ? '🔊 Sound On' : '🔇 Sound Off';
     soundToggleBtn.setAttribute('aria-pressed', String(audio.enabled));
-  }
 
-  function renderWheelNumbers() {
-    wheel.setItems(HARDCODED_SEGMENTS);
-    wheelCountEl.textContent = String(HARDCODED_SEGMENTS.length);
-    activeNumbersListEl.innerHTML = HARDCODED_SEGMENTS.map(
-      (seg) => `<span class="number-chip">#${escapeHtml(seg.label)}</span>`
-    ).join('');
-  }
+    if (!wheel.isSpinning) {
+      wheel.setItems(segments);
+    }
 
-  function renderHistory(history) {
+    wheelCountEl.textContent = String(segments.length);
+    if (segments.length === 0) {
+      activeNumbersListEl.innerHTML =
+        '<div class="empty-note">No numbers configured. Add numbers in the Admin Panel.</div>';
+      spinButton.disabled = true;
+    } else {
+      activeNumbersListEl.innerHTML = segments
+        .map((seg) => `<span class="number-chip">#${escapeHtml(seg.label)}</span>`)
+        .join('');
+      if (!wheel.isSpinning) {
+        spinButton.disabled = false;
+      }
+    }
+
     if (!history || history.length === 0) {
       recentWinnersListEl.innerHTML =
         '<div class="empty-note">No spins yet. Be the first to spin!</div>';
-      return;
+    } else {
+      recentWinnersListEl.innerHTML = history
+        .slice(0, 12)
+        .map(
+          (entry) => `
+          <div class="history-item">
+            <div>
+              <div class="history-player">${escapeHtml(entry.playerName)}</div>
+              <div class="history-time">${formatTime(entry.timestamp)}</div>
+            </div>
+            <div class="history-number-badge">${escapeHtml(entry.number)}</div>
+          </div>`
+        )
+        .join('');
     }
+  }
 
-    recentWinnersListEl.innerHTML = history
-      .slice(0, 12)
-      .map(
-        (entry) => `
-        <div class="history-item">
-          <div>
-            <div class="history-player">${escapeHtml(entry.playerName)}</div>
-            <div class="history-time">${formatTime(entry.timestamp)}</div>
-          </div>
-          <div class="history-number-badge">${escapeHtml(entry.number)}</div>
-        </div>`
-      )
-      .join('');
+  function renderSyncStatus(status) {
+    if (!syncDotEl || !syncLabelEl) return;
+    if (status.mode === 'firebase') {
+      syncDotEl.classList.remove('warn');
+      syncLabelEl.textContent = 'Firebase Cloud Sync';
+    } else if (status.mode === 'firebase-error') {
+      syncDotEl.classList.add('warn');
+      syncLabelEl.textContent = 'Firebase Offline (Local Active)';
+    } else {
+      syncDotEl.classList.remove('warn');
+      syncLabelEl.textContent = 'Local Sync Active';
+    }
   }
 
   function showWinnerModal(playerName, winningNumber) {
@@ -136,7 +136,7 @@
     winnerModal.classList.remove('open');
   }
 
-  function startSpin() {
+  async function startSpin() {
     if (wheel.isSpinning) return;
 
     const playerName = playerInput.value.trim();
@@ -149,6 +149,11 @@
       return;
     }
 
+    if (!currentState.segments || currentState.segments.length === 0) {
+      playerError.textContent = 'No numbers on the wheel! Add numbers from the Admin Panel.';
+      return;
+    }
+
     playerError.textContent = '';
     playerInput.classList.remove('input-error');
     closeWinnerModal();
@@ -158,28 +163,31 @@
     wheelGlowRing.classList.add('spinning');
     audio.playLaunch();
 
+    const latest = store.getState();
+    const forcedLabel = latest.nextSpinOverride || null;
+    const durationMs = (Number(latest.settings.spinDurationSec) || 5) * 1000;
+
     const started = wheel.spin({
-      durationMs: SPIN_DURATION_MS,
-      onComplete: ({ value }) => {
+      durationMs,
+      forcedLabel,
+      onComplete: async ({ value }) => {
         wheelGlowRing.classList.remove('spinning');
         spinButton.disabled = false;
         playerInput.disabled = false;
 
-        const nextHistory = [
-          {
-            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            playerName,
-            number: String(value),
-            timestamp: Date.now()
-          },
-          ...loadHistory()
-        ].slice(0, 100);
+        await store.recordSpin({
+          playerName,
+          number: value
+        });
 
-        saveHistory(nextHistory);
-        renderHistory(nextHistory);
         showWinnerModal(playerName, value);
       }
     });
+
+    if (started && forcedLabel) {
+      // Consume the 1-time override immediately so subsequent spins return to normal %
+      store.setNextSpinOverride(null);
+    }
 
     if (!started) {
       wheelGlowRing.classList.remove('spinning');
@@ -203,10 +211,7 @@
   soundToggleBtn.addEventListener('click', () => {
     const next = !audio.enabled;
     audio.setEnabled(next);
-    try {
-      localStorage.setItem(SOUND_STORAGE_KEY, String(next));
-    } catch (e) {}
-    renderSoundButton();
+    store.updateSettings({ soundEnabled: next });
   });
 
   spinAgainBtn.addEventListener('click', () => {
@@ -231,8 +236,6 @@
 
   window.addEventListener('resize', () => wheel.resize());
 
-  audio.setEnabled(loadSoundEnabled());
-  renderSoundButton();
-  renderWheelNumbers();
-  renderHistory(loadHistory());
+  store.subscribe(renderState);
+  store.onSyncStatus(renderSyncStatus);
 })();

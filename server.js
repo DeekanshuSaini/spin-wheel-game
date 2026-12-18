@@ -42,14 +42,6 @@ function resolveFilePath(urlPath) {
 }
 
 const server = http.createServer((req, res) => {
-  const cleanUrl = (req.url || '/').split('?')[0];
-  // Admin panel disabled for now (code preserved in public/admin.html and public/js/admin.js)
-  if (cleanUrl === '/admin' || cleanUrl === '/admin.html') {
-    res.writeHead(302, { Location: '/' });
-    res.end();
-    return;
-  }
-
   const filePath = resolveFilePath(req.url || '/');
 
   if (!filePath) {
@@ -78,4 +70,5 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`Spin Wheel server running at http://localhost:${PORT}`);
   console.log(`  Game Screen : http://localhost:${PORT}/`);
+  console.log(`  Admin Panel : http://localhost:${PORT}/admin`);
 });
