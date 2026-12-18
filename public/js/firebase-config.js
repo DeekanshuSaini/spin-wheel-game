@@ -11,5 +11,5 @@
  * 3. Redeploy with `firebase deploy`.
  */
 window.FIREBASE_CONFIG = {
-  databaseURL: ""
+  databaseURL: "https://sanju-f17a0-default-rtdb.firebaseio.com"
 };
