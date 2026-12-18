@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=6" />
+    <link rel="stylesheet" href="css/styles.css?v=7" />
   </head>
   <body>
     <header class="topbar">
@@ -24,8 +24,8 @@
 
       <div class="topbar-actions">
         <div class="pill-badge" id="sync-status-badge">
-          <span class="status-dot" id="sync-dot"></span>
-          <span id="sync-label">Local Sync Active</span>
+          <span class="status-dot warn" id="sync-dot"></span>
+          <span id="sync-label">Same-Device Only</span>
         </div>
         <a href="index.html" class="btn btn-primary">🎡 Open Spin Wheel Game</a>
       </div>
@@ -246,11 +246,15 @@
           </section>
 
           <section class="card">
-            <h2 class="panel-title">☁️ Firebase Cloud Sync (Optional)</h2>
-            <p class="brand-sub" style="margin-top: -6px; margin-bottom: 12px; line-height: 1.5">
-              Same-browser tabs sync automatically. For multi-device sync after deploying to
-              Firebase Hosting, paste your Realtime Database URL below (or in
-              <code>public/js/firebase-config.js</code>).
+            <h2 class="panel-title">☁️ Cross-Device Cloud Sync</h2>
+            <p
+              id="sync-help-text"
+              class="brand-sub"
+              style="margin-top: -6px; margin-bottom: 12px; line-height: 1.5"
+            >
+              Same-browser tabs sync automatically. For multi-device sync anywhere, paste your
+              Firebase Realtime Database URL below (or set it permanently in
+              <code>public/js/firebase-config.js</code> and redeploy).
             </p>
             <div class="inline-row">
               <input
@@ -261,6 +265,11 @@
               />
               <button type="button" class="btn btn-primary" id="save-rtdb-btn">Connect</button>
             </div>
+            <div class="inline-row" style="margin-top: 10px">
+              <button type="button" class="btn" id="copy-game-link-btn">
+                🔗 Copy Synced Game Link
+              </button>
+            </div>
           </section>
         </div>
       </div>
@@ -268,9 +277,9 @@
 
     <div class="toast" id="admin-toast" role="status" aria-live="polite">Saved!</div>
 
-    <script src="js/firebase-config.js?v=6"></script>
-    <script src="js/store.js?v=6"></script>
-    <script src="js/wheel.js?v=6"></script>
-    <script src="js/admin.js?v=6"></script>
+    <script src="js/firebase-config.js?v=7"></script>
+    <script src="js/store.js?v=7"></script>
+    <script src="js/wheel.js?v=7"></script>
+    <script src="js/admin.js?v=7"></script>
   </body>
 </html>
