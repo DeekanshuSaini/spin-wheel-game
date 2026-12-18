@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Panel — Spin Wheel Game</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css?v=7" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">⚙️</div>
+        <div class="brand-text">
+          <span class="brand-title">Spin Wheel Admin Panel</span>
+          <span class="brand-sub">Configure numbers, probabilities, rules &amp; results</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="pill-badge" id="sync-status-badge">
+          <span class="status-dot warn" id="sync-dot"></span>
+          <span id="sync-label">Same-Device Only</span>
+        </div>
+        <a href="index.html" class="btn btn-primary">🎡 Open Spin Wheel Game</a>
+      </div>
+    </header>
+
+    <main class="admin-container">
+      <div class="admin-grid">
+        <!-- Left Column: One-Time Next Spin + Numbers & Probability Control + History -->
+        <div class="admin-stack">
+          <section class="card override-card">
+            <div class="prob-header-bar" style="margin-bottom: 10px">
+              <div>
+                <h2 class="panel-title" style="margin: 0">
+                  ⚡ Force Next Spin Winner (1-Time Only)
+                </h2>
+                <p class="brand-sub" style="margin-top: 4px">
+                  Pick any number below (even 0% items like 100 or 200) to win on the very next spin only. After that spin, normal percentages resume automatically.
+                </p>
+              </div>
+              <button type="button" class="btn" id="clear-override-btn">↺ Normal %</button>
+            </div>
+
+            <div class="override-status-banner" id="override-status-banner">
+              <span id="override-status-text">Mode: Normal Probability (%)</span>
+            </div>
+
+            <div class="override-number-grid" id="next-spin-grid"></div>
+          </section>
+
+          <section class="card">
+            <div class="prob-header-bar">
+              <div>
+                <h2 class="panel-title" style="margin: 0">
+                  🎯 Wheel Numbers &amp; Probabilities (<span id="active-count">0</span>)
+                </h2>
+                <p class="brand-sub" style="margin-top: 4px">
+                  Edit any number or probability %. Changing one automatically recalculates the rest.
+                </p>
+              </div>
+              <div class="prob-total-pill" id="prob-total-pill">Total: 100%</div>
+            </div>
+
+            <div class="inline-row" style="margin-bottom: 14px">
+              <button type="button" class="btn" id="normalize-btn">⚖️ Normalize 100%</button>
+              <button type="button" class="btn" id="equalize-btn">＝ Equal %</button>
+              <button type="button" class="btn" id="shuffle-btn">🔀 Shuffle</button>
+              <button type="button" class="btn" id="sort-btn">↕️ Sort</button>
+              <button type="button" class="btn" id="reset-defaults-btn">↺ Preset Odds</button>
+              <button type="button" class="btn btn-danger" id="clear-all-btn">🗑 Clear</button>
+            </div>
+
+            <div class="segment-prob-list" id="segment-prob-list"></div>
+
+            <div
+              class="toggle-row"
+              style="margin-top: 14px; padding-bottom: 0; border-top: 1px solid var(--border-subtle); border-bottom: none"
+            >
+              <div class="toggle-info">
+                <strong>Auto-recalculate probabilities to 100%</strong>
+                <span>Adjusting one number's probability proportionally updates unlocked numbers</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="setting-auto-balance" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 class="panel-title">➕ Add / Toggle Numbers</h2>
+
+            <div class="inline-row" style="margin-bottom: 14px">
+              <input
+                id="custom-numbers-input"
+                class="text-input"
+                type="text"
+                placeholder="Add custom numbers (e.g. 55, 75, 100)"
+              />
+              <button type="button" class="btn btn-primary" id="add-custom-btn">
+                + Add Custom
+              </button>
+            </div>
+
+            <div class="inline-row" style="margin-bottom: 16px">
+              <input
+                id="range-from"
+                class="text-input"
+                type="number"
+                value="0"
+                style="max-width: 100px"
+                aria-label="Range start"
+              />
+              <span style="color: var(--text-secondary)">to</span>
+              <input
+                id="range-to"
+                class="text-input"
+                type="number"
+                value="10"
+                style="max-width: 100px"
+                aria-label="Range end"
+              />
+              <button type="button" class="btn" id="add-range-btn">Add Range</button>
+            </div>
+
+            <div class="input-label">Quick Number Picker (0 – 50)</div>
+            <div class="number-grid-picker" id="number-grid-picker"></div>
+          </section>
+
+          <section class="card">
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                flex-wrap: wrap;
+                margin-bottom: 14px;
+              "
+            >
+              <h2 class="panel-title" style="margin: 0">🏆 Spin History</h2>
+              <div class="inline-row">
+                <button type="button" class="btn" id="export-csv-btn">⬇ Export CSV</button>
+                <button type="button" class="btn btn-danger" id="clear-history-btn">
+                  Clear History
+                </button>
+              </div>
+            </div>
+
+            <div class="history-table-wrap">
+              <table class="history-table">
+                <thead>
+                  <tr>
+                    <th>Player Name</th>
+                    <th>Winning Number</th>
+                    <th>Time</th>
+                  </tr>
+                </thead>
+                <tbody id="history-table-body">
+                  <tr>
+                    <td colspan="3" class="empty-note">No spins recorded yet.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- Right Column: Live Wheel Preview, Odds Test, Settings -->
+        <div class="admin-stack">
+          <section class="card">
+            <h2 class="panel-title">👁 Live Wheel Preview</h2>
+            <div class="preview-canvas-wrap">
+              <canvas id="admin-preview-canvas"></canvas>
+            </div>
+            <div style="margin-top: 14px; text-align: center">
+              <button type="button" class="btn" id="simulate-odds-btn">
+                📊 Simulate 1,000 Spins (Test Odds)
+              </button>
+            </div>
+            <div class="sim-results" id="sim-results"></div>
+          </section>
+
+          <section class="card">
+            <h2 class="panel-title">🛠 Game Settings</h2>
+
+            <div class="input-group">
+              <label class="input-label" for="setting-title">Game Title</label>
+              <input id="setting-title" class="text-input" type="text" maxlength="60" />
+            </div>
+
+            <div class="input-group">
+              <label class="input-label" for="setting-subtitle">Subtitle</label>
+              <input id="setting-subtitle" class="text-input" type="text" maxlength="120" />
+            </div>
+
+            <div class="input-group">
+              <label class="input-label" for="setting-duration">Spin Duration</label>
+              <select id="setting-duration" class="select-input">
+                <option value="3">3 seconds (Fast)</option>
+                <option value="5">5 seconds (Balanced)</option>
+                <option value="7">7 seconds (Suspenseful)</option>
+                <option value="9">9 seconds (Dramatic)</option>
+              </select>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <strong>Remove winner after spin</strong>
+                <span>Removes winning number and rebalances remaining odds</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="setting-remove-winner" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <strong>Allow duplicate numbers</strong>
+                <span>Let the same number appear multiple times</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="setting-allow-duplicates" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <strong>Enable sound effects</strong>
+                <span>Play peg ticks and win fanfare on the game screen</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="setting-sound" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 class="panel-title">☁️ Cross-Device Cloud Sync</h2>
+            <p
+              id="sync-help-text"
+              class="brand-sub"
+              style="margin-top: -6px; margin-bottom: 12px; line-height: 1.5"
+            >
+              Same-browser tabs sync automatically. For multi-device sync anywhere, paste your
+              Firebase Realtime Database URL below (or set it permanently in
+              <code>public/js/firebase-config.js</code> and redeploy).
+            </p>
+            <div class="inline-row">
+              <input
+                id="rtdb-url-input"
+                class="text-input"
+                type="url"
+                placeholder="https://your-project-default-rtdb.firebaseio.com"
+              />
+              <button type="button" class="btn btn-primary" id="save-rtdb-btn">Connect</button>
+            </div>
+            <div class="inline-row" style="margin-top: 10px">
+              <button type="button" class="btn" id="copy-game-link-btn">
+                🔗 Copy Synced Game Link
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <div class="toast" id="admin-toast" role="status" aria-live="polite">Saved!</div>
+
+    <script src="js/firebase-config.js?v=7"></script>
+    <script src="js/store.js?v=7"></script>
+    <script src="js/wheel.js?v=7"></script>
+    <script src="js/admin.js?v=7"></script>
+  </body>
+</html>
